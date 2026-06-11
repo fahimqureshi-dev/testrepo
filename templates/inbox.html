@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inbox — HairCare</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f7f3ef;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Top bar ── */
+    header {
+      background: #fff;
+      border-bottom: 1px solid #e8e0d8;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header .logo { font-size: 22px; }
+    header h1 { font-size: 17px; font-weight: 700; color: #1a1a1a; flex: 1; }
+    header .page-name { font-size: 13px; color: #888; }
+    header a.logout {
+      font-size: 13px;
+      color: #888;
+      text-decoration: none;
+      padding: 6px 12px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+    }
+    header a.logout:hover { background: #f5f5f5; }
+
+    /* ── Main layout ── */
+    .layout {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── Conversation list ── */
+    .sidebar {
+      width: 300px;
+      background: #fff;
+      border-right: 1px solid #e8e0d8;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sidebar-header {
+      padding: 16px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #555;
+      border-bottom: 1px solid #f0ebe4;
+    }
+    .conv-list { flex: 1; overflow-y: auto; }
+    .conv-item {
+      padding: 14px 16px;
+      cursor: pointer;
+      border-bottom: 1px solid #f5f0ea;
+      transition: background 0.15s;
+    }
+    .conv-item:hover, .conv-item.active { background: #fdf6f0; }
+    .conv-item .name { font-size: 14px; font-weight: 600; color: #1a1a1a; }
+    .conv-item .time { font-size: 12px; color: #aaa; margin-top: 3px; }
+    .conv-item.active .name { color: #c0392b; }
+
+    /* ── Message thread ── */
+    .thread {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .thread-header {
+      padding: 14px 20px;
+      background: #fff;
+      border-bottom: 1px solid #e8e0d8;
+      font-size: 15px;
+      font-weight: 600;
+      color: #1a1a1a;
+      min-height: 52px;
+    }
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg {
+      max-width: 68%;
+      padding: 10px 14px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .msg.inbound {
+      background: #fff;
+      border: 1px solid #e8e0d8;
+      align-self: flex-start;
+      border-bottom-left-radius: 4px;
+    }
+    .msg.outbound {
+      background: #c0392b;
+      color: #fff;
+      align-self: flex-end;
+      border-bottom-right-radius: 4px;
+    }
+    .msg .meta {
+      font-size: 11px;
+      color: #bbb;
+      margin-top: 4px;
+    }
+    .msg.outbound .meta { color: rgba(255,255,255,0.65); }
+
+    /* ── Reply box ── */
+    .reply-box {
+      background: #fff;
+      border-top: 1px solid #e8e0d8;
+      padding: 14px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .suggestion-bar {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .suggestion-text {
+      flex: 1;
+      font-size: 13px;
+      color: #555;
+      background: #fdf6f0;
+      border: 1px solid #f0e6d8;
+      border-radius: 8px;
+      padding: 8px 12px;
+      min-height: 40px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      display: none;
+    }
+    .btn-use {
+      flex-shrink: 0;
+      background: #e8f0fe;
+      color: #1a73e8;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: none;
+    }
+    .btn-use:hover { background: #d2e3fc; }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+    textarea#reply {
+      flex: 1;
+      border: 1px solid #ddd;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-family: inherit;
+      resize: none;
+      min-height: 44px;
+      max-height: 160px;
+      line-height: 1.5;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    textarea#reply:focus { border-color: #c0392b; }
+
+    button#btn-suggest {
+      background: #fff;
+      border: 1px solid #c0392b;
+      color: #c0392b;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+    button#btn-suggest:hover { background: #fdf0f0; }
+    button#btn-suggest:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    button#btn-send {
+      background: #c0392b;
+      color: #fff;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button#btn-send:hover { opacity: 0.88; }
+    button#btn-send:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* ── Empty states ── */
+    .empty {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #bbb;
+      font-size: 14px;
+    }
+    .spinner {
+      width: 20px; height: 20px;
+      border: 2px solid #eee;
+      border-top-color: #c0392b;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin: 0 auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">💇</div>
+  <h1>HairCare Inbox</h1>
+  <span class="page-name">{{ page_name }}</span>
+  <a class="logout" href="/auth/logout">Log out</a>
+</header>
+
+<div class="layout">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-header">Conversations</div>
+    <div class="conv-list" id="conv-list">
+      <div class="empty"><div class="spinner"></div></div>
+    </div>
+  </aside>
+
+  <!-- Thread -->
+  <div class="thread">
+    <div class="thread-header" id="thread-header">Select a conversation</div>
+    <div class="messages" id="messages">
+      <div class="empty">Select a conversation to view messages.</div>
+    </div>
+
+    <div class="reply-box" id="reply-box" style="display:none">
+      <!-- AI suggestion strip -->
+      <div class="suggestion-bar" id="suggestion-bar">
+        <div class="suggestion-text" id="suggestion-text"></div>
+        <button class="btn-use" id="btn-use-suggestion">Use this</button>
+      </div>
+
+      <!-- Input row -->
+      <div class="input-row">
+        <textarea id="reply" rows="1" placeholder="Write a reply…"></textarea>
+        <button id="btn-suggest">✨ Suggest</button>
+        <button id="btn-send">Send</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let activeConv = null;   // { id, customer_id, customer_name }
+  let rawMessages = [];    // current thread messages
+
+  // ── Load conversations ──────────────────────────────────────────────────
+  async function loadConversations() {
+    const list = document.getElementById("conv-list");
+    try {
+      const res = await fetch("/api/conversations");
+      if (!res.ok) throw new Error(await res.text());
+      const convs = await res.json();
+      if (!convs.length) {
+        list.innerHTML = '<div class="empty">No conversations yet.</div>';
+        return;
+      }
+      list.innerHTML = convs.map(c => `
+        <div class="conv-item" data-id="${c.id}" data-customer="${c.customer_id}" data-name="${escHtml(c.customer_name)}">
+          <div class="name">${escHtml(c.customer_name)}</div>
+          <div class="time">${formatTime(c.updated_time)}</div>
+        </div>
+      `).join("");
+      list.querySelectorAll(".conv-item").forEach(el => {
+        el.addEventListener("click", () => openConversation({
+          id: el.dataset.id,
+          customer_id: el.dataset.customer,
+          customer_name: el.dataset.name,
+        }, el));
+      });
+    } catch (e) {
+      list.innerHTML = `<div class="empty" style="color:#e74c3c">Failed to load: ${e.message}</div>`;
+    }
+  }
+
+  // ── Open conversation ───────────────────────────────────────────────────
+  async function openConversation(conv, el) {
+    activeConv = conv;
+    document.querySelectorAll(".conv-item").forEach(i => i.classList.remove("active"));
+    el.classList.add("active");
+
+    document.getElementById("thread-header").textContent = conv.customer_name;
+    document.getElementById("reply-box").style.display = "flex";
+    clearSuggestion();
+    document.getElementById("reply").value = "";
+
+    const msgBox = document.getElementById("messages");
+    msgBox.innerHTML = '<div class="empty"><div class="spinner"></div></div>';
+
+    try {
+      const res = await fetch(`/api/conversations/${conv.id}/messages`);
+      if (!res.ok) throw new Error(await res.text());
+      rawMessages = await res.json();
+      renderMessages(rawMessages, conv.customer_id);
+    } catch (e) {
+      msgBox.innerHTML = `<div class="empty" style="color:#e74c3c">Failed: ${e.message}</div>`;
+    }
+  }
+
+  // ── Render messages ─────────────────────────────────────────────────────
+  function renderMessages(msgs, customerId) {
+    const box = document.getElementById("messages");
+    if (!msgs.length) {
+      box.innerHTML = '<div class="empty">No messages in this conversation.</div>';
+      return;
+    }
+    // API returns newest first — reverse to show oldest first
+    const ordered = [...msgs].reverse();
+    box.innerHTML = ordered.map(m => {
+      const isInbound = m.from && m.from.id === customerId;
+      return `
+        <div class="msg ${isInbound ? "inbound" : "outbound"}">
+          ${escHtml(m.message || "")}
+          <div class="meta">${formatTime(m.created_time)}</div>
+        </div>
+      `;
+    }).join("");
+    box.scrollTop = box.scrollHeight;
+  }
+
+  // ── AI suggestion ───────────────────────────────────────────────────────
+  document.getElementById("btn-suggest").addEventListener("click", async () => {
+    if (!activeConv) return;
+    const btn = document.getElementById("btn-suggest");
+    btn.disabled = true;
+    btn.textContent = "Thinking…";
+    clearSuggestion();
+
+    // Build conversation history for Claude
+    const history = rawMessages.slice().reverse().map(m => ({
+      role: m.from && m.from.id === activeConv.customer_id ? "user" : "assistant",
+      content: m.message || "",
+    })).filter(m => m.content);
+
+    try {
+      const res = await fetch("/api/suggest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: history }),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const { suggestion } = await res.json();
+      showSuggestion(suggestion);
+    } catch (e) {
+      alert("Could not get suggestion: " + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "✨ Suggest";
+    }
+  });
+
+  function showSuggestion(text) {
+    const el = document.getElementById("suggestion-text");
+    const btn = document.getElementById("btn-use-suggestion");
+    el.textContent = text;
+    el.style.display = "block";
+    btn.style.display = "block";
+  }
+
+  function clearSuggestion() {
+    document.getElementById("suggestion-text").style.display = "none";
+    document.getElementById("btn-use-suggestion").style.display = "none";
+  }
+
+  document.getElementById("btn-use-suggestion").addEventListener("click", () => {
+    const text = document.getElementById("suggestion-text").textContent;
+    document.getElementById("reply").value = text;
+    clearSuggestion();
+    document.getElementById("reply").focus();
+  });
+
+  // ── Send reply ──────────────────────────────────────────────────────────
+  document.getElementById("btn-send").addEventListener("click", sendReply);
+  document.getElementById("reply").addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendReply(); }
+  });
+
+  async function sendReply() {
+    const ta = document.getElementById("reply");
+    const text = ta.value.trim();
+    if (!text || !activeConv) return;
+
+    const btn = document.getElementById("btn-send");
+    btn.disabled = true;
+
+    try {
+      const res = await fetch("/api/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recipient_id: activeConv.customer_id, text }),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      ta.value = "";
+      clearSuggestion();
+      // Reload messages to show sent reply
+      const msgRes = await fetch(`/api/conversations/${activeConv.id}/messages`);
+      rawMessages = await msgRes.json();
+      renderMessages(rawMessages, activeConv.customer_id);
+    } catch (e) {
+      alert("Failed to send: " + e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // ── Utilities ───────────────────────────────────────────────────────────
+  function escHtml(s) {
+    return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+
+  function formatTime(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + " " +
+           d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  }
+
+  // ── Auto-resize textarea ────────────────────────────────────────────────
+  const ta = document.getElementById("reply");
+  ta.addEventListener("input", () => {
+    ta.style.height = "auto";
+    ta.style.height = Math.min(ta.scrollHeight, 160) + "px";
+  });
+
+  // ── Init ────────────────────────────────────────────────────────────────
+  loadConversations();
+</script>
+</body>
+</html>
